@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pizza Tycoon: Supreme Clicker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;600;800&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+    }
+    .font-bungee {
+      font-family: 'Bungee', cursive;
+    }
+    .font-marker {
+      font-family: 'Permanent Marker', cursive;
+    }
+    .checkered-bg {
+      background-image: 
+        linear-gradient(45deg, #ef4444 25%, transparent 25%), 
+        linear-gradient(-45deg, #ef4444 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #ef4444 75%), 
+        linear-gradient(-45deg, transparent 75%, #ef4444 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+      background-color: white;
+    }
+    @keyframes float {
+      0% { transform: translateY(0px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(-120px) rotate(30deg); opacity: 0; }
+    }
+    .floating-particle {
+      animation: float 0.8s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+      pointer-events: none;
+      position: absolute;
+      z-index: 100;
+    }
+    .pizza-float {
+      animation: softFloat 4s ease-in-out infinite;
+    }
+    @keyframes softFloat {
+      0%, 100% { transform: translateY(0) rotate(45deg); }
+      50% { transform: translateY(-10px) rotate(47deg); }
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #ef4444;
+      border-radius: 4px;
+    }
+    .wood-texture {
+      background-color: #8B4513;
+      background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0px, rgba(255,255,255,.05) 1px, transparent 1px, transparent 10px);
+    }
+  </style>
+</head>
+<body class="bg-orange-50 text-slate-900">
+  <div id="root"></div>
+
+  <script type="module">
+    import React, { useState, useEffect, useMemo, useRef } from 'https://esm.sh/react@18.2.0';
+    import ReactDOM from 'https://esm.sh/react-dom@18.2.0/client';
+
+    // Constants
+    const INITIAL_UPGRADES = [
+      { id: 'u1', name: 'Rolling Pin', description: 'Better dough handling. +1 click power.', baseCost: 15, basePPS: 0, icon: '🥖', count: 0 },
+      { id: 'u2', name: 'Grandma Italian', description: 'Nonna knows best. Bakes 1 pizza/sec.', baseCost: 100, basePPS: 1, icon: '👵', count: 0 },
+      { id: 'u3', name: 'Brick Oven', description: 'Authentic wood-fire taste. +5 PPS.', baseCost: 500, basePPS: 5, icon: '🧱', count: 0 },
+      { id: 'u4', name: 'Delivery Bike', description: 'Speedy local drops. +22 PPS.', baseCost: 3000, basePPS: 22, icon: '🚲', count: 0 },
+      { id: 'u5', name: 'Mozzarella Farm', description: 'Endless cheese supply. +85 PPS.', baseCost: 15000, basePPS: 85, icon: '🐄', count: 0 },
+      { id: 'u6', name: 'Leaning Tower', description: 'A tourist pizza trap. +280 PPS.', baseCost: 100000, basePPS: 280, icon: '🗼', count: 0 },
+      { id: 'u7', name: 'Space Delivery', description: 'Pizzas across the galaxy. +1.35k PPS.', baseCost: 1000000, basePPS: 1350, icon: '🚀', count: 0 },
+      { id: 'u8', name: 'Pizza Planet', description: 'An entire world of pizza. +8.5k PPS.', baseCost: 15000000, basePPS: 8500, icon: '🪐', count: 0 },
+      { id: 'u9', name: 'Time Oven', description: 'Bake before you even start. +50k PPS.', baseCost: 250000000, basePPS: 50000, icon: '⏳', count: 0 },
+      { id: 'u10', name: 'Galaxy Slice', description: 'Pizzas for every star. +400k PPS.', baseCost: 4000000000, basePPS: 400000, icon: '🌌', count: 0 },
+      { id: 'u11', name: 'Pizza Museum', description: 'Cultural preservation of pizza. +2.5M PPS.', baseCost: 50000000000, basePPS: 2500000, icon: '🏛️', count: 0 },
+      { id: 'u12', name: 'Dough Collider', description: 'Splitting gluten for energy. +15M PPS.', baseCost: 600000000000, basePPS: 15000000, icon: '🧬', count: 0 },
+      { id: 'u13', name: 'Pizza Nebula', description: 'Cosmic pizza formation. +100M PPS.', baseCost: 8000000000000, basePPS: 100000000, icon: '☁️', count: 0 },
+      { id: 'u14', name: 'Theoretical Toppings', description: 'Math-based flavor profiles. +650M PPS.', baseCost: 120000000000000, basePPS: 650000000, icon: '📐', count: 0 },
+      { id: 'u15', name: 'Nano-Bakers', description: 'Microscopic baking efficiency. +4.2B PPS.', baseCost: 1500000000000000, basePPS: 4200000000, icon: '🤖', count: 0 },
+      { id: 'u16', name: 'Time-Loop Pizzeria', description: 'Pizzas from the future. +30B PPS.', baseCost: 20000000000000000, basePPS: 30000000000, icon: '🌀', count: 0 },
+      { id: 'u17', name: 'Multiverse Delivery', description: 'Feeding parallel worlds. +250B PPS.', baseCost: 350000000000000000, basePPS: 250000000000, icon: '🚪', count: 0 },
+      { id: 'u18', name: 'Pizza Singularity', description: 'Infinite cheese density. +1.8T PPS.', baseCost: 5000000000000000000, basePPS: 1800000000000, icon: '🕳️', count: 0 },
+      { id: 'u19', name: 'Divine Slice', description: 'Pizzas blessed by the gods. +12T PPS.', baseCost: 80000000000000000000, basePPS: 12000000000000, icon: '😇', count: 0 },
+      { id: 'u20', name: 'Universal Crust', description: 'The fabric of reality is dough. +100T PPS.', baseCost: 1000000000000000000000, basePPS: 100000000000000, icon: '⚛️', count: 0 },
+    ];
+
+    const INITIAL_BOOSTERS = [
+      { id: 'b1', upgradeId: 'u1', name: 'Carbon Fiber Pin', description: 'Rolling Pins are 2x as effective.', cost: 500, multiplier: 2, icon: '🧪', purchased: false, requiredLevel: 10 },
+      { id: 'b2', upgradeId: 'u2', name: 'Grandma\'s Secret', description: 'Nonna bakes twice as fast.', cost: 2500, multiplier: 2, icon: '📜', purchased: false, requiredLevel: 10 },
+      { id: 'b3', upgradeId: 'u3', name: 'Super Coal', description: 'Brick Ovens burn hotter (2x).', cost: 12000, multiplier: 2, icon: '🔥', purchased: false, requiredLevel: 10 },
+      { id: 'b4', upgradeId: 'u4', name: 'Nitro Delivery', description: 'Bikes move at light speed (2x).', cost: 75000, multiplier: 2, icon: '💨', purchased: false, requiredLevel: 10 },
+      { id: 'b5', upgradeId: 'u5', name: 'Golden Cows', description: 'Mozzarella Farms produce 2x cheese.', cost: 400000, multiplier: 2, icon: '🥇', purchased: false, requiredLevel: 10 },
+      { id: 'b6', upgradeId: 'u6', name: 'Tourist Magnet', description: 'Towers attract 2x more people.', cost: 2500000, multiplier: 2, icon: '🧲', purchased: false, requiredLevel: 10 },
+      { id: 'b7', upgradeId: 'u7', name: 'Warp Drive', description: 'Ships travel through hyperspace (2x).', cost: 15000000, multiplier: 2, icon: '🛰️', purchased: false, requiredLevel: 10 },
+      { id: 'b8', upgradeId: 'u8', name: 'Atmosphere Dough', description: 'Planets bake 2x more naturally.', cost: 100000000, multiplier: 2, icon: '☁️', purchased: false, requiredLevel: 10 },
+      { id: 'b9', upgradeId: 'u9', name: 'Chrono-Toppings', description: 'Ovens bypass time restrictions (2x).', cost: 1500000000, multiplier: 2, icon: '⏳', purchased: false, requiredLevel: 10 },
+      { id: 'b10', upgradeId: 'u10', name: 'Stellar Yeast', description: 'Stars expand the dough faster (2x).', cost: 25000000000, multiplier: 2, icon: '✨', purchased: false, requiredLevel: 10 },
+      { id: 'b11', upgradeId: 'u11', name: 'Curator\'s Choice', description: 'Museums are 2x more efficient.', cost: 400000000000, multiplier: 2, icon: '👓', purchased: false, requiredLevel: 10 },
+      { id: 'b12', upgradeId: 'u12', name: 'Quantum Crust', description: 'Colliders double their yield.', cost: 5000000000000, multiplier: 2, icon: '🔬', purchased: false, requiredLevel: 10 },
+    ];
+
+    // Utility Functions
+    const formatNumber = (num) => {
+      if (num < 1000) return Math.floor(num).toString();
+      const units = ['k', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
+      const unitIndex = Math.floor((Math.log10(num)) / 3) - 1;
+      const unit = units[unitIndex] || '';
+      const scaled = num / Math.pow(10, (unitIndex + 1) * 3);
+      return scaled.toFixed(2) + unit;
+    };
+
+    // FloatingTextManager Component
+    const FloatingTextManager = ({ texts }) => {
+      return React.createElement(React.Fragment, null,
+        texts.map((t) =>
+          React.createElement('div', {
+            key: t.id,
+            className: "floating-particle font-bungee text-2xl font-bold select-none drop-shadow-md",
+            style: {
+              left: t.x,
+              top: t.y,
+              color: t.color,
+            }
+          }, t.text)
+        )
+      );
+    };
+
+    // Main App Component
+    const App = () => {
+      // Load saved game state from localStorage
+      const loadGameState = () => {
+        try {
+          const savedState = localStorage.getItem('pizzaClickerSave');
+          if (savedState) {
+            return JSON.parse(savedState);
+          }
+        } catch (error) {
+          console.error('Failed to load save:', error);
+        }
+        return {
+          pizzas: 0,
+          totalPizzasEarned: 0,
+          pizzasPerSecond: 0,
+          pizzasPerClick: 1,
+          upgrades: INITIAL_UPGRADES,
+          boosters: INITIAL_BOOSTERS,
+        };
+      };
+
+      const [gameState, setGameState] = useState(loadGameState());
+
+      const [hoveredItem, setHoveredItem] = useState(null);
+      const [floatingTexts, setFloatingTexts] = useState([]);
+      const lastUpdateRef = useRef(Date.now());
+      const pizzaRef = useRef(null);
+
+      const pepperoniPositions = useMemo(() => {
+        return [
+          { top: '25%', left: '40%', size: '3.5rem' },
+          { top: '35%', left: '55%', size: '3rem' },
+          { top: '45%', left: '38%', size: '4rem' },
+          { top: '55%', left: '52%', size: '3.2rem' },
+          { top: '65%', left: '45%', size: '3.8rem' },
+          { top: '20%', left: '50%', size: '2.8rem' },
+        ];
+      }, []);
+
+      // Calculate Effective Stats
+      const effectiveStats = useMemo(() => {
+        let pps = 0;
+        let ppc = 1;
+
+        gameState.upgrades.forEach(u => {
+          const booster = gameState.boosters.find(b => b.upgradeId === u.id && b.purchased);
+          const mult = booster ? booster.multiplier : 1;
+          
+          if (u.id === 'u1') {
+            ppc = 1 + (u.count * 1 * mult);
+          } else {
+            pps += (u.count * u.basePPS * mult);
+          }
+        });
+
+        return { pps, ppc };
+      }, [gameState.upgrades, gameState.boosters]);
+
+      // Main Production Loop
+      useEffect(() => {
+        const timer = setInterval(() => {
+          const now = Date.now();
+          const delta = (now - lastUpdateRef.current) / 1000;
+          lastUpdateRef.current = now;
+
+          setGameState(prev => {
+            const generated = effectiveStats.pps * delta;
+            return {
+              ...prev,
+              pizzas: prev.pizzas + generated,
+              totalPizzasEarned: prev.totalPizzasEarned + generated,
+            };
+          });
+        }, 100);
+        return () => clearInterval(timer);
+      }, [effectiveStats.pps]);
+
+      // Auto-save game state to localStorage
+      useEffect(() => {
+        const saveTimer = setInterval(() => {
+          try {
+            localStorage.setItem('pizzaClickerSave', JSON.stringify(gameState));
+          } catch (error) {
+            console.error('Failed to save:', error);
+          }
+        }, 1000); // Save every second
+        return () => clearInterval(saveTimer);
+      }, [gameState]);
+
+      const handleAreaClick = (e) => {
+        const { clientX, clientY } = e;
+        
+        setGameState(prev => ({
+          ...prev,
+          pizzas: prev.pizzas + effectiveStats.ppc,
+          totalPizzasEarned: prev.totalPizzasEarned + effectiveStats.ppc,
+        }));
+
+        const newText = {
+          id: Date.now(),
+          x: clientX + (Math.random() * 20 - 10),
+          y: clientY - 30,
+          text: `+${formatNumber(effectiveStats.ppc)}`,
+          color: '#ef4444',
+        };
+        setFloatingTexts(prev => [...prev.slice(-10), newText]);
+
+        setTimeout(() => {
+          setFloatingTexts(prev => prev.filter(t => t.id !== newText.id));
+        }, 800);
+
+        // Pizza Slice Feedback
+        if (pizzaRef.current) {
+          pizzaRef.current.style.transform = 'scale(0.85) rotate(42deg)';
+          setTimeout(() => {
+            if (pizzaRef.current) pizzaRef.current.style.transform = '';
+          }, 70);
+        }
+      };
+
+      const getUpgradeCost = (u) => Math.floor(u.baseCost * Math.pow(1.15, u.count));
+
+      const buyUpgrade = (upgradeId) => {
+        setGameState(prev => {
+          const upgrade = prev.upgrades.find(u => u.id === upgradeId);
+          if (!upgrade) return prev;
+          const cost = getUpgradeCost(upgrade);
+          
+          if (prev.pizzas >= cost) {
+            return {
+              ...prev,
+              pizzas: prev.pizzas - cost,
+              upgrades: prev.upgrades.map(u => 
+                u.id === upgradeId ? { ...u, count: u.count + 1 } : u
+              ),
+            };
+          }
+          return prev;
+        });
+      };
+
+      const buyBooster = (boosterId) => {
+        setGameState(prev => {
+          const booster = prev.boosters.find(b => b.id === boosterId);
+          if (!booster || booster.purchased || prev.pizzas < booster.cost) return prev;
+          
+          return {
+            ...prev,
+            pizzas: prev.pizzas - booster.cost,
+            boosters: prev.boosters.map(b => 
+              b.id === boosterId ? { ...b, purchased: true } : b
+            ),
+          };
+        });
+      };
+
+      const availableBoosters = gameState.boosters.filter(b => {
+        if (b.purchased) return false;
+        const upgrade = gameState.upgrades.find(u => u.id === b.upgradeId);
+        return upgrade && upgrade.count >= 1;
+      });
+
+      const handleMouseEnter = (e, type, item) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const cost = type === 'upgrade' ? getUpgradeCost(item) : item.cost;
+        setHoveredItem({ type, item, rect, cost });
+      };
+
+      const handleMouseLeave = () => {
+        setHoveredItem(null);
+      };
+
+      return React.createElement('div', { className: "h-screen w-screen flex flex-col md:flex-row bg-[#1a0f0d] overflow-hidden select-none" },
+        
+        React.createElement(FloatingTextManager, { texts: floatingTexts }),
+
+        // Main Interaction Area (Left)
+        React.createElement('div', {
+          onClick: handleAreaClick,
+          className: "flex-[3] flex flex-col items-center justify-center relative bg-orange-50 border-r-8 border-double border-[#8B4513] cursor-pointer group"
+        },
+          
+          // Stats UI
+          React.createElement('div', { className: "absolute top-8 text-center z-30 pointer-events-none" },
+            React.createElement('div', { className: "bg-white/90 backdrop-blur-md shadow-xl px-16 py-3 rounded-2xl border-2 border-orange-200 min-w-[320px]" },
+              React.createElement('div', { className: "text-3xl md:text-5xl font-bungee text-red-600 tracking-tighter leading-none mb-1" },
+                formatNumber(gameState.pizzas),
+                React.createElement('span', { className: "text-xl ml-1 text-red-400" }, '🍕')
+              ),
+              React.createElement('div', { className: "text-[9px] md:text-xs font-black tracking-widest text-slate-400 uppercase mt-1" },
+                formatNumber(effectiveStats.pps), ' per second'
+              ),
+              React.createElement('div', { className: "text-[8px] md:text-[10px] font-black tracking-wider text-orange-300 uppercase mt-0.5" },
+                formatNumber(effectiveStats.ppc), ' per click'
+              )
+            )
+          ),
+
+          // Giant Pizza Visual
+          React.createElement('div', { className: "relative flex items-center justify-center cursor-pointer pointer-events-none" },
+            React.createElement('div', {
+              ref: pizzaRef,
+              className: "pizza-float relative w-64 h-64 md:w-[380px] md:h-[380px] transition-all duration-75 ease-out drop-shadow-2xl pointer-events-auto",
+              style: { transform: 'rotate(45deg)' }
+            },
+              React.createElement('div', { className: "absolute inset-0 bg-gradient-to-br from-[#FF6B35] to-[#FF8C42] rounded-full border-[18px] border-[#FFD700]" }),
+              React.createElement('div', { className: "absolute inset-[18px] bg-[#FFD700] rounded-full shadow-inner" },
+                pepperoniPositions.map((p, i) =>
+                  React.createElement('div', {
+                    key: i,
+                    className: "absolute bg-red-800 rounded-full shadow-inner border border-red-900/10",
+                    style: { top: p.top, left: p.left, width: p.size, height: p.size, transform: 'translate(-50%, -50%)' }
+                  })
+                )
+              ),
+              React.createElement('div', {
+                className: "absolute inset-0 bg-transparent rounded-full pointer-events-auto cursor-pointer",
+                style: { transform: 'rotate(-45deg)' }
+              },
+                React.createElement('div', { className: "absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-0 h-0 border-l-[45px] border-l-transparent border-r-[45px] border-r-transparent border-b-[80px] border-b-[#FFD700]" },
+                  React.createElement('div', { className: "absolute inset-0 bg-[#FFD700]", style: { clipPath: 'polygon(50% 90%, 10% 8%, 90% 8%)' } },
+                    pepperoniPositions.map((p, i) =>
+                      React.createElement('div', {
+                        key: i,
+                        className: "absolute bg-red-800 rounded-full shadow-inner border border-red-900/10",
+                        style: { top: p.top, left: p.left, width: '2rem', height: '2rem', transform: 'translate(-50%, -50%) scale(0.6)' }
+                      })
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          // Click Prompt
+          React.createElement('div', { className: "absolute bottom-16 text-[10px] font-black uppercase tracking-[0.4em] text-orange-300 animate-pulse pointer-events-none" },
+            'Click Anywhere To Bake'
+          ),
+
+          // Footer
+          React.createElement('div', { className: "absolute bottom-0 h-10 w-full checkered-bg border-t-4 border-red-700 pointer-events-none" })
+        ),
+
+        // Right Shop Sidebar
+        React.createElement('div', { className: "w-full md:w-[280px] bg-white flex flex-col h-full shadow-inner z-40 overflow-hidden" },
+          React.createElement('div', { className: "p-3 checkered-bg border-b-4 border-red-700 text-center shadow-lg relative shrink-0" },
+            React.createElement('span', { className: "font-bungee text-lg text-white drop-shadow-[0_2px_0_#000]" }, 'LA BOTTEGA')
+          ),
+
+          React.createElement('div', { className: "flex-1 overflow-y-auto p-2 space-y-4 custom-scrollbar bg-slate-50" },
+            
+            // Secret Ingredients (Boosters)
+            availableBoosters.length > 0 && React.createElement('div', { className: "p-2 bg-yellow-100/30 rounded-2xl border-2 border-yellow-200 shadow-sm relative" },
+              React.createElement('h3', { className: "text-[9px] font-black text-yellow-700 uppercase tracking-[0.2em] mb-3 px-1" }, 'Secret Boosts'),
+              React.createElement('div', { className: "flex flex-wrap gap-2 px-1" },
+                availableBoosters.map(b =>
+                  React.createElement('button', {
+                    key: b.id,
+                    onMouseEnter: (e) => handleMouseEnter(e, 'booster', b),
+                    onMouseLeave: handleMouseLeave,
+                    onClick: (e) => { e.stopPropagation(); buyBooster(b.id); },
+                    className: `w-12 h-12 flex items-center justify-center rounded-xl border-b-4 transition-all ${
+                      gameState.pizzas >= b.cost 
+                      ? 'bg-white border-yellow-400 hover:shadow-lg active:translate-y-1 active:border-b-0' 
+                      : 'bg-slate-200 border-slate-300 opacity-60 grayscale cursor-default hover:bg-slate-50'
+                    }`
+                  },
+                    React.createElement('span', { className: "text-2xl transition-transform" }, b.icon)
+                  )
+                )
+              )
+            ),
+
+            // Upgrades Section
+            React.createElement('div', { className: "p-2 relative" },
+              React.createElement('h3', { className: "text-[9px] font-black text-red-600 uppercase tracking-[0.2em] mb-3 px-2 flex justify-between" },
+                React.createElement('span', null, 'Equipment'),
+                React.createElement('span', { className: "bg-red-100 px-1.5 py-0.5 rounded text-red-700" }, 'LVL')
+              ),
+              React.createElement('div', { className: "space-y-1.5 px-1" },
+                gameState.upgrades.map(u => {
+                  const cost = getUpgradeCost(u);
+                  const canAfford = gameState.pizzas >= cost;
+                  return React.createElement('button', {
+                    key: u.id,
+                    onMouseEnter: (e) => handleMouseEnter(e, 'upgrade', u),
+                    onMouseLeave: handleMouseLeave,
+                    onClick: (e) => { e.stopPropagation(); buyUpgrade(u.id); },
+                    className: `w-full flex items-center p-2 rounded-xl border-b-2 transition-all relative ${
+                      canAfford 
+                      ? 'bg-white border-orange-200 hover:shadow-md' 
+                      : 'bg-slate-100 border-slate-200 opacity-60 grayscale cursor-default hover:bg-slate-50'
+                    }`
+                  },
+                    React.createElement('div', { className: "text-2xl mr-3" }, u.icon),
+                    React.createElement('div', { className: "flex-1 text-left" },
+                      React.createElement('div', { className: "font-bold text-slate-800 text-[10px] leading-tight mb-0.5" }, u.name),
+                      React.createElement('div', { className: "text-[9px] text-red-600 font-black" },
+                        formatNumber(cost), ' 🍕'
+                      )
+                    ),
+                    React.createElement('div', { className: "ml-2 font-bungee text-base text-slate-300 transition-colors" },
+                      u.count
+                    )
+                  );
+                })
+              )
+            )
+          ),
+
+          // Mini Stats Footer
+          React.createElement('div', { className: "p-3 bg-slate-900 text-white flex justify-between items-center border-t border-slate-800 shrink-0 relative z-50" },
+            React.createElement('div', { className: "text-center" },
+              React.createElement('div', { className: "text-[7px] uppercase text-slate-500 font-black tracking-widest" }, 'Lifetime'),
+              React.createElement('div', { className: "font-bungee text-[10px] text-slate-200" }, formatNumber(gameState.totalPizzasEarned))
+            ),
+            React.createElement('div', { className: "w-px h-6 bg-slate-800" }),
+            React.createElement('div', { className: "text-center" },
+              React.createElement('div', { className: "text-[7px] uppercase text-slate-500 font-black tracking-widest" }, 'Mastery'),
+              React.createElement('div', { className: "font-bungee text-[10px] text-orange-400" },
+                gameState.upgrades.reduce((a,b)=>a+b.count,0)
+              )
+            )
+          )
+        ),
+
+        // GLOBAL FIXED TOOLTIP
+        hoveredItem && React.createElement('div', {
+          className: "fixed pointer-events-none z-[1000] animate-in fade-in zoom-in duration-150",
+          style: {
+            left: hoveredItem.rect.left - 215,
+            top: hoveredItem.rect.top,
+            width: 200,
+          }
+        },
+          hoveredItem.type === 'upgrade' ?
+            // Upgrade Tooltip
+            React.createElement('div', { className: "bg-white border-2 border-orange-200 p-4 rounded-2xl shadow-2xl relative" },
+              React.createElement('div', { className: "font-bungee text-[10px] text-red-600 mb-1 uppercase flex justify-between" },
+                React.createElement('span', null, hoveredItem.item.name),
+                React.createElement('span', { className: "bg-red-50 px-2 py-0.5 rounded text-[8px]" }, hoveredItem.item.count, ' Owned')
+              ),
+              React.createElement('div', { className: "text-[9px] text-slate-500 italic leading-tight mb-3" },
+                (gameState.pizzas >= hoveredItem.cost || hoveredItem.item.count > 0) 
+                  ? `"${hoveredItem.item.description}"` 
+                  : "Recipe Hidden..."
+              ),
+              React.createElement('div', { className: "h-px bg-orange-100 mb-3" }),
+              React.createElement('div', { className: "grid grid-cols-2 gap-2 text-[9px] font-bold" },
+                React.createElement('div', null,
+                  React.createElement('span', { className: "text-slate-400 block uppercase text-[7px]" }, 'Yield'),
+                  React.createElement('span', { className: "text-green-600" },
+                    (gameState.pizzas >= hoveredItem.cost || hoveredItem.item.count > 0)
+                      ? (hoveredItem.item.id === 'u1' ? '+ Click' : `+ ${formatNumber(hoveredItem.item.basePPS)}/s`)
+                      : "???"
+                  )
+                ),
+                React.createElement('div', null,
+                  React.createElement('span', { className: "text-slate-400 block uppercase text-[7px]" }, 'Price'),
+                  React.createElement('span', { className: "text-orange-600" }, formatNumber(hoveredItem.cost), ' 🍕')
+                )
+              ),
+              React.createElement('div', { className: "absolute top-4 left-full w-0 h-0 border-t-[8px] border-b-[8px] border-l-[8px] border-l-white border-y-transparent" })
+            )
+          :
+            // Booster Tooltip
+            React.createElement('div', { className: "bg-slate-900 text-white p-4 rounded-xl shadow-2xl relative border border-slate-700" },
+              React.createElement('div', { className: "font-bold text-[11px] text-yellow-400 mb-1 uppercase tracking-wider" }, hoveredItem.item.name),
+              React.createElement('div', { className: "text-[10px] leading-snug text-slate-300 mb-3" },
+                (gameState.pizzas >= hoveredItem.cost || hoveredItem.item.purchased) 
+                  ? hoveredItem.item.description 
+                  : "Secret Ingredient Locked"
+              ),
+              React.createElement('div', { className: "h-px bg-slate-800 mb-3" }),
+              React.createElement('div', { className: "grid grid-cols-2 gap-2 text-[10px] font-black" },
+                React.createElement('div', null,
+                  React.createElement('span', { className: "text-slate-500 uppercase text-[8px] block" }, 'Bonus'),
+                  React.createElement('span', { className: "text-yellow-400" },
+                    (gameState.pizzas >= hoveredItem.cost || hoveredItem.item.purchased) 
+                      ? `x${hoveredItem.item.multiplier}` 
+                      : "??"
+                  )
+                ),
+                React.createElement('div', null,
+                  React.createElement('span', { className: "text-slate-500 uppercase text-[8px] block" }, 'Cost'),
+                  React.createElement('span', { className: "text-yellow-400" }, formatNumber(hoveredItem.cost), ' 🍕')
+                )
+              ),
+              React.createElement('div', { className: "absolute top-4 left-full w-0 h-0 border-t-[8px] border-b-[8px] border-l-[8px] border-l-slate-900 border-y-transparent" })
+            )
+        )
+      );
+    };
+
+    // Render App
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(App));
+  </script>
+</body>
+</html>
